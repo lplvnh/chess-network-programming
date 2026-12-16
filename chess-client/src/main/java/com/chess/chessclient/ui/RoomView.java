@@ -23,44 +23,50 @@ public class RoomView implements Screen {
     public RoomView(ChessApp app, String roomId) {
         this.app = app;
 
-        Label title = new Label("Phòng " + roomId + " — đang chờ đối thủ");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
-        Button leaveBtn = new Button("Rời phòng");
+        Button leaveBtn = Theme.button("Rời phòng");
         leaveBtn.setOnAction(e -> app.send("LEAVE_ROOM"));
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox top = new HBox(10, title, spacer, leaveBtn);
-        top.setAlignment(Pos.CENTER_LEFT);
-        top.setPadding(new Insets(10));
 
         // Bảng online (dòng USER|name|rating|mode|status)
         onlineTable.getColumns().add(column("Tên", 1));
         onlineTable.getColumns().add(column("Rating", 2));
         onlineTable.getColumns().add(column("Chế độ", 3));
-        onlineTable.getColumns().add(column("Trạng thái", 4));
+        TableColumn<String[], String> statusCol = new TableColumn<>("Trạng thái");
+        statusCol.setCellValueFactory(d -> new SimpleStringProperty(LobbyView.statusText(d.getValue()[4])));
+        onlineTable.getColumns().add(statusCol);
         onlineTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        onlineTable.setPlaceholder(Theme.label("Chưa có ai online", "muted"));
 
-        Button refreshBtn = new Button("Làm mới");
+        Button refreshBtn = Theme.button("Làm mới");
         refreshBtn.setOnAction(e -> app.send("LIST_ONLINE"));
-        Button inviteBtn = new Button("Mời người đã chọn");
+        Button inviteBtn = Theme.button("Mời người đã chọn", "primary", "big");
         inviteBtn.setOnAction(e -> inviteSelected());
 
-        VBox left = new VBox(8, new HBox(10, new Label("Người đang online"), refreshBtn),
+        VBox left = Theme.card(
+                Theme.cardHeader("Người đang online", refreshBtn),
                 onlineTable, inviteBtn);
         VBox.setVgrow(onlineTable, Priority.ALWAYS);
-        VBox right = new VBox(8, new Label("Lời mời đã gửi"), invitedList);
+        invitedList.setPlaceholder(Theme.label("Chưa mời ai", "muted"));
+        VBox right = Theme.card(
+                Theme.label("Lời mời đã gửi", "h2"),
+                Theme.label("Mỗi lời mời hết hạn sau 20 giây", "muted"),
+                invitedList);
         VBox.setVgrow(invitedList, Priority.ALWAYS);
 
-        HBox center = new HBox(16, left, right);
+        HBox center = new HBox(24, left, right);
         HBox.setHgrow(left, Priority.ALWAYS);
         HBox.setHgrow(right, Priority.ALWAYS);
-        center.setPadding(new Insets(10));
+        left.setPrefWidth(3);                    // bảng online rộng hơn danh sách lời mời
+        right.setPrefWidth(2);
+        center.setPadding(new Insets(24));
 
-        status.setStyle("-fx-text-fill: #c0392b;");
-        status.setPadding(new Insets(10));
-        root.setTop(top);
+        status.getStyleClass().add("msg-error");
+        HBox bottom = new HBox(Theme.label("Phòng " + roomId + " · đang chờ đối thủ", "status-text"),
+                Theme.spacer(), status);
+        bottom.getStyleClass().add("action-bar");
+
+        root.setTop(Theme.topBar(Theme.label("Phòng " + roomId, "user-chip"), leaveBtn));
         root.setCenter(center);
-        root.setBottom(status);
+        root.setBottom(bottom);
 
         app.send("LIST_ONLINE");
     }

@@ -7,22 +7,26 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+
 import java.util.ArrayList;
 import java.util.List;
 
 public class GameView implements Screen {
     private final ChessApp app;
-    private final HBox root = new HBox(20);
+    private final BorderPane root = new BorderPane();
     private final BoardView board = new BoardView();
 
     private final String myColor;                 // "WHITE" / "BLACK"
-    private final Label turnLabel = new Label();
-    private final Label status = new Label();
-    private final HBox drawOfferBar = new HBox(8);    // thanh "Đối thủ đề nghị hòa"
+    private final Label turnLabel = Theme.label("", "turn-pill");
+    private final Label status = Theme.label("", "msg-error");
+    private final VBox drawOfferBar = new VBox();      // khung "Đối thủ đề nghị hòa"
+    private HBox meCard, oppCard;                       // thẻ người chơi, tô đậm bên đang đi
 
     // Sau GAME_OVER server đã đưa mình về IDLE (sảnh), nhưng màn hình vẫn giữ thế cờ cuối
     // cho tới khi đóng hộp thoại kết quả. Bản tin đến trong lúc đó (ví dụ INVITED) thuộc về
@@ -44,6 +48,7 @@ public class GameView implements Screen {
         String opp       = msg.arg(3);
         String oppRating = msg.arg(4);
         String fen       = msg.arg(5);
+        boolean iAmWhite = myColor.equals("WHITE");
 
         board.setMyColor(myColor);
         board.setFen(fen);
@@ -54,22 +59,16 @@ public class GameView implements Screen {
             showDrawOffer(false); //đi quân = từ chối hòa (server tự báo bên kia)
             app.send("MOVE|" + uci);
         });
-        updateTurn(fen);
 
-        // Bảng thông tin bên phải
-        Label title = new Label("Ván " + roomId + " · " + source);
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
-        Label oppLabel = new Label("Đối thủ: " + opp + " (" + oppRating + ")");
-        Label meLabel  = new Label("Bạn: " + app.myUser + " (" + app.myRating + ") · "
-                + (myColor.equals("WHITE") ? "Trắng ♔" : "Đen ♚"));
-        turnLabel.setStyle("-fx-font-size: 16px;");
-        status.setStyle("-fx-text-fill: #c0392b; -fx-font-size: 14px;");
+        // ----- Thẻ người chơi: đối thủ ở trên, mình ở dưới (giống bàn cờ) -----
+        oppCard = playerCard(opp, oppRating, !iAmWhite, "Đối thủ");
+        meCard  = playerCard(app.myUser, String.valueOf(app.myRating), iAmWhite, "Bạn");
 
         // Xin thua: hỏi lại trước khi gửi
-        Button resignBtn = new Button("Xin thua");
+        Button resignBtn = Theme.button("Xin thua", "danger");
         resignBtn.setOnAction(e -> {
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                    "Bạn chắc chắn muốn xin thua?", ButtonType.YES, ButtonType.NO);
+            Alert confirm = Theme.style(new Alert(Alert.AlertType.CONFIRMATION,
+                    "Bạn chắc chắn muốn xin thua?", ButtonType.YES, ButtonType.NO));
             confirm.setHeaderText(null);
             // !over: trong lúc hộp thoại mở, ván có thể đã kết thúc (bị chiếu hết...) → không gửi
             if (confirm.showAndWait().orElse(ButtonType.NO) == ButtonType.YES && !over)
@@ -77,30 +76,80 @@ public class GameView implements Screen {
         });
 
         // Cầu hòa
-        Button drawBtn = new Button("Cầu hòa");
+        Button drawBtn = Theme.button("Cầu hòa");
         drawBtn.setOnAction(e -> {
             String reason = drawOfferProblem();
             if (reason != null) { status.setText(reason); return; }   // VALIDATE: không gửi
             app.send("OFFER_DRAW");
         });
 
-        // Thanh trả lời lời cầu hòa (ẩn sẵn)
-        Button acceptBtn = new Button("Đồng ý");
-        Button declineBtn = new Button("Từ chối");
+        // Khung trả lời lời cầu hòa (ẩn sẵn)
+        Button acceptBtn = Theme.button("Đồng ý", "primary");
+        Button declineBtn = Theme.button("Từ chối");
         acceptBtn.setOnAction(e -> { app.send("ACCEPT_DRAW"); showDrawOffer(false); });
         declineBtn.setOnAction(e -> { app.send("DECLINE_DRAW"); showDrawOffer(false); });
-        drawOfferBar.getChildren().addAll(new Label("Đối thủ đề nghị hòa"), acceptBtn, declineBtn);
-        drawOfferBar.setAlignment(Pos.CENTER_LEFT);
-        drawOfferBar.setStyle("-fx-background-color: #fff3cd; -fx-padding: 8;");
+        drawOfferBar.getChildren().addAll(new Label("Đối thủ đề nghị hòa"), new HBox(10, acceptBtn, declineBtn));
+        drawOfferBar.getStyleClass().add("draw-offer");
         showDrawOffer(false);
 
-        VBox side = new VBox(12, title, oppLabel, meLabel, turnLabel, status,
-                drawOfferBar, new HBox(10, drawBtn, resignBtn));
-        side.setPrefWidth(280);
+        // ----- Cột thông tin bên phải -----
+        turnLabel.setMaxWidth(Double.MAX_VALUE);
+        status.setWrapText(true);
+        HBox actions = new HBox(12, drawBtn, resignBtn);
+        drawBtn.setMaxWidth(Double.MAX_VALUE);
+        resignBtn.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(drawBtn, javafx.scene.layout.Priority.ALWAYS);
+        HBox.setHgrow(resignBtn, javafx.scene.layout.Priority.ALWAYS);
 
-        root.getChildren().addAll(board, side);
-        root.setAlignment(Pos.CENTER);
-        root.setPadding(new Insets(20));
+        VBox side = Theme.card(
+                titleRow(roomId, source),
+                oppCard, turnLabel, meCard,
+                status, drawOfferBar, Theme.spacerV(), actions);
+        side.setPrefWidth(400);
+        side.setMinWidth(360);
+
+        // Bàn cờ trong khung gỗ
+        StackPane boardFrame = new StackPane(board);
+        boardFrame.getStyleClass().add("board-frame");
+        boardFrame.setMaxSize(StackPane.USE_PREF_SIZE, StackPane.USE_PREF_SIZE);
+
+        HBox center = new HBox(24, boardFrame, side);
+        center.setAlignment(Pos.CENTER);
+        center.setPadding(new Insets(16));
+
+        root.setTop(Theme.topBar(Theme.label(app.myUser + " · " + app.myRating, "user-chip")));
+        root.setCenter(center);
+
+        updateTurn(fen);
+    }
+
+    // Thẻ một người chơi: hình quân theo màu, tên, rating
+    private static HBox playerCard(String name, String rating, boolean white, String role) {
+        Label piece = Theme.label("♚", "player-piece");
+        piece.setStyle("-fx-font-family: 'Segoe UI Symbol';"
+                + "-fx-text-fill: " + (white ? "#FFFFFF" : "#141414") + ";"
+                + (white ? "-fx-effect: dropshadow(gaussian, #141414, 3, 1.0, 0, 0);" : ""));
+        VBox text = new VBox(2, Theme.label(name, "player-name"),
+                Theme.label(role + " · " + (white ? "Trắng" : "Đen") + " · " + rating, "player-rating"));
+        HBox card = new HBox(piece, text);
+        card.getStyleClass().add("player-card");
+        return card;
+    }
+
+    // "Ván R1 · Ghép theo trình độ" trên một dòng
+    private static HBox titleRow(String roomId, String source) {
+        HBox row = new HBox(10, Theme.label("Ván " + roomId, "h2"), Theme.label("· " + sourceText(source), "muted"));
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
+    private static String sourceText(String source) {
+        return switch (source) {
+            case "RANDOM" -> "Ghép ngẫu nhiên";
+            case "RANKED" -> "Ghép theo trình độ";
+            case "ROOM"   -> "Phòng mời";
+            default       -> source;
+        };
     }
 
     private static String reasonText(String reason) {
@@ -187,7 +236,12 @@ public class GameView implements Screen {
         String side = fen.split(" ")[1];                       // "w" hoặc "b"
         boolean myTurn = side.equals(myColor.equals("WHITE") ? "w" : "b");
         board.setEnabled(myTurn);
-        turnLabel.setText(myTurn ? "▶ Lượt của bạn" : "Đang chờ đối thủ...");
+        turnLabel.setText(myTurn ? "▶ Lượt của bạn" : "Đang chờ đối thủ…");
+        turnLabel.getStyleClass().removeAll("mine", "theirs");
+        turnLabel.getStyleClass().add(myTurn ? "mine" : "theirs");
+        meCard.getStyleClass().remove("active");
+        oppCard.getStyleClass().remove("active");
+        (myTurn ? meCard : oppCard).getStyleClass().add("active");
     }
 
     // GAME_OVER|result|reason|new_rating|delta
@@ -201,7 +255,7 @@ public class GameView implements Screen {
         };
         app.myRating = Integer.parseInt(msg.arg(2));
 
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        Alert alert = Theme.style(new Alert(Alert.AlertType.INFORMATION));
         alert.setTitle("Kết thúc ván");
         alert.setHeaderText(result);
         alert.setContentText(reasonText(msg.arg(1))
@@ -218,4 +272,4 @@ public class GameView implements Screen {
         over = true;
         alert.show();
     }
-}
+}

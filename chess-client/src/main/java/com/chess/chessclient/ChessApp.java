@@ -3,6 +3,7 @@ package com.chess.chessclient;
 import com.chess.chessclient.net.Connection;
 import com.chess.chessclient.ui.LoginView;
 import com.chess.chessclient.ui.Screen;
+import com.chess.chessclient.ui.Theme;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -42,15 +43,23 @@ public class ChessApp extends Application {
     public void start(Stage stage) {
         this.stage = stage;
         stage.setTitle("Online Chess");
+        stage.setMinWidth(1000);
+        stage.setMinHeight(680);
         show(new LoginView(this, ""));
+        stage.setMaximized(true);          // toàn màn hình làm việc: chữ và bàn cờ to khi trình chiếu
         stage.show();
     }
 
     // Chuyển sang màn hình khác
     public void show(Screen screen) {
         current = screen;
-        if (stage.getScene() == null) stage.setScene(new Scene(screen.root(), 900, 650));
-        else stage.getScene().setRoot(screen.root());
+        if (stage.getScene() == null) {
+            Scene scene = new Scene(screen.root(), 1280, 820);
+            if (Theme.CSS != null) scene.getStylesheets().add(Theme.CSS);   // giao diện chung (app.css)
+            stage.setScene(scene);
+        } else {
+            stage.getScene().setRoot(screen.root());
+        }
     }
 
     // Màn hình này có đang hiển thị không (dùng khi hộp thoại đóng muộn, sau khi đã đổi màn hình)
@@ -99,4 +108,4 @@ public class ChessApp extends Application {
     public static void main(String[] args) {
         launch();
     }
-}
+}
