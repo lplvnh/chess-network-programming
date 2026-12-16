@@ -1,9 +1,13 @@
 package com.chess.chessclient.ui;
 
+import javafx.geometry.HPos;
 import javafx.geometry.Pos;
-import javafx.scene.control.Button;
+import javafx.geometry.VPos;
+import javafx.scene.Cursor;
 import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.StackPane;
 
 import com.chess.chessclient.game.Chess;
 
@@ -17,19 +21,30 @@ import java.util.function.Consumer;
 // nước sai bị chặn ngay tại đây và báo qua onReject, không gửi lên server.
 // Server vẫn kiểm tra lại mọi nước đi (406 ILLEGAL) vì không tin client.
 public class BoardView extends GridPane {
-    private static final Map<Character, String> GLYPH = Map.ofEntries(
-            Map.entry('K', "♔"), Map.entry('Q', "♕"), Map.entry('R', "♖"),
-            Map.entry('B', "♗"), Map.entry('N', "♘"), Map.entry('P', "♙"),
-            Map.entry('k', "♚"), Map.entry('q', "♛"), Map.entry('r', "♜"),
-            Map.entry('b', "♝"), Map.entry('n', "♞"), Map.entry('p', "♟"));
+    // Cạnh một ô (px): theo chiều cao màn hình để bàn cờ lớn nhất có thể mà vẫn vừa cửa sổ
+    // (màn hình 1080p → 92px, màn hình 720p → 56px)
+    private static final int CELL = (int) Math.max(56, Math.min(92,
+            (javafx.stage.Screen.getPrimary().getVisualBounds().getHeight() - 230) / 8.5));
 
-    private final Button[] cells = new Button[64];   // cells[ô] = nút hiển thị ô đó
-    private final char[] board = new char[64];       // '.' hoặc ký tự quân, giống server
-    private boolean flipped = false;                 // true = nhìn từ phía đen
+    // Cả hai bên dùng hình quân đặc, phân biệt bằng màu tô (trắng viền đen / đen)
+    // để nhìn rõ trên máy chiếu
+    private static final Map<Character, String> GLYPH = Map.of(
+            'k', "♚", 'q', "♛", 'r', "♜", 'b', "♝", 'n', "♞", 'p', "♟");
+
+    // Màu ô
+    private static final String LIGHT = "#E9EDF2", DARK = "#9AAABD";          // xám xanh trung tính
+    private static final String LAST_LIGHT = "#CFE2FB", LAST_DARK = "#8DB1E0"; // nước vừa đi: xanh nhạt
+    private static final String SELECTED = "#9CC7FF";
+    private static final String CHECK = "#FF6961";
+
+    private final StackPane[] cells = new StackPane[64];   // cells[ô] = khung của ô đó
+    private final Label[] pieces = new Label[64];          // chữ quân cờ trong ô
+    private final char[] board = new char[64];             // '.' hoặc ký tự quân, giống server
+    private boolean flipped = false;                       // true = nhìn từ phía đen
     private boolean enabled = false;
     private char myColor = 'w';
-    private int selected = -1;                       // ô đang chọn, -1 = chưa chọn
-    private int lastFrom = -1, lastTo = -1;          // nước vừa đi (tô sáng)
+    private int selected = -1;                             // ô đang chọn, -1 = chưa chọn
+    private int lastFrom = -1, lastTo = -1;                // nước vừa đi (tô sáng)
     private Consumer<String> onMove = uci -> { };
     private Consumer<String> onReject = reason -> { };
 
@@ -37,16 +52,25 @@ public class BoardView extends GridPane {
     private List<Chess.Move> legal;                  // nước hợp lệ của mình, null = không biết
 
     public BoardView() {
+        java.util.Arrays.fill(board, '.');
         for (int sq = 0; sq < 64; sq++) {
-            Button b = new Button();
-            b.setPrefSize(64, 64);
-            b.setMinSize(64, 64);
-            b.setAlignment(Pos.CENTER);
+            Label piece = new Label();
+            piece.setMouseTransparent(true);
+            StackPane cell = new StackPane(piece);
+            cell.setMinSize(CELL, CELL);
+            cell.setPrefSize(CELL, CELL);
+            cell.setMaxSize(CELL, CELL);
+            cell.setAlignment(Pos.CENTER);
+            cell.setCursor(Cursor.HAND);
             final int square = sq;                   // lambda cần biến không đổi
-            b.setOnAction(e -> onSquareClicked(square));
-            cells[sq] = b;
+            cell.setOnMouseClicked(e -> onSquareClicked(square));
+            cells[sq] = cell;
+            pieces[sq] = piece;
         }
+        setHgap(0);
+        setVgap(0);
         layoutCells();
+        repaint();
     }
 
     // ----- API cho GameView -----
@@ -92,29 +116,76 @@ public class BoardView extends GridPane {
         repaint();
     }
 
-    // ----- Bố trí: đặt 64 nút vào lưới, có xoay nếu cầm đen -----
+    // ----- Bố trí: 64 ô ở cột 1–8, hàng 0–7; số hàng ở cột 0; chữ cột ở hàng 8 -----
     private void layoutCells() {
         getChildren().clear();
         for (int r = 0; r < 8; r++) {
             for (int c = 0; c < 8; c++) {
                 int sq = flipped ? (7 - r) * 8 + (7 - c) : r * 8 + c;
-                add(cells[sq], c, r);                // GridPane.add(node, cột, hàng)
+                add(cells[sq], c + 1, r);            // GridPane.add(node, cột, hàng)
             }
+            Label rank = coord(String.valueOf(flipped ? r + 1 : 8 - r));
+            rank.setMinWidth(30);
+            add(rank, 0, r);
         }
+        for (int c = 0; c < 8; c++) {
+            Label file = coord(String.valueOf((char) (flipped ? 'h' - c : 'a' + c)));
+            file.setMinHeight(30);
+            add(file, c + 1, 8);
+        }
+    }
+
+    private static Label coord(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("coord");
+        GridPane.setHalignment(l, HPos.CENTER);
+        GridPane.setValignment(l, VPos.CENTER);
+        return l;
     }
 
     // ----- Vẽ lại màu ô và quân -----
     private void repaint() {
+        int checkedKing = checkedKingSquare();
         for (int sq = 0; sq < 64; sq++) {
             int r = sq / 8, c = sq % 8;
-            String bg = ((r + c) % 2 == 0) ? "#f0d9b5" : "#b58863";   // ô sáng / ô tối
-            if (sq == lastFrom || sq == lastTo) bg = "#cdd26a";        // nước vừa đi
-            if (sq == selected) bg = "#f6f669";                        // ô đang chọn
-            else if (isTarget(selected, sq)) bg = ((r + c) % 2 == 0) ? "#b9dd9b" : "#8fbf6a"; // ô đi được
-            cells[sq].setText(board[sq] == '.' ? "" : GLYPH.get(board[sq]));
-            cells[sq].setStyle("-fx-background-color: " + bg + "; -fx-background-radius: 0;"
-                    + "-fx-font-size: 36px; -fx-padding: 0;");
+            boolean light = (r + c) % 2 == 0;
+            String bg = light ? LIGHT : DARK;
+            if (sq == lastFrom || sq == lastTo) bg = light ? LAST_LIGHT : LAST_DARK;  // nước vừa đi
+            if (sq == checkedKing) bg = CHECK;                                         // vua bị chiếu
+            if (sq == selected) bg = SELECTED;                                         // ô đang chọn
+
+            boolean target = isTarget(selected, sq);
+            String border = "";
+            if (target && board[sq] != '.')          // ô có quân địch ăn được: viền đậm
+                border = "-fx-border-color: #0071E3; -fx-border-width: 5;";
+            cells[sq].setStyle("-fx-background-color: " + bg + ";" + border);
+
+            Label piece = pieces[sq];
+            char p = board[sq];
+            if (p != '.') {
+                boolean white = Character.isUpperCase(p);
+                piece.setText(GLYPH.get(Character.toLowerCase(p)));
+                piece.setStyle("-fx-font-family: 'Segoe UI Symbol';"
+                        + "-fx-font-size: " + (int) (CELL * 0.72) + "px;"
+                        + "-fx-text-fill: " + (white ? "#FFFFFF" : "#141414") + ";"
+                        + "-fx-effect: dropshadow(gaussian, " + (white ? "#141414" : "rgba(255,255,255,0.35)")
+                        + ", " + (white ? "3, 1.0" : "2, 0.6") + ", 0, 0);");
+            } else if (target) {                     // ô trống đi được: chấm tròn
+                piece.setText("●");
+                piece.setStyle("-fx-font-size: " + (int) (CELL * 0.32) + "px; -fx-text-fill: rgba(0,113,227,0.55);");
+            } else {
+                piece.setText("");
+                piece.setStyle("");
+            }
         }
+    }
+
+    // Ô của vua đang bị chiếu (bên sắp đi), -1 nếu không có
+    private int checkedKingSquare() {
+        if (pos == null || !Chess.inCheck(pos, pos.side)) return -1;
+        char king = pos.side == 'w' ? 'K' : 'k';
+        for (int sq = 0; sq < 64; sq++) if (board[sq] == king) return sq;
+        return -1;
     }
 
     // ----- Xử lý bấm ô -----
@@ -181,7 +252,7 @@ public class BoardView extends GridPane {
     }
 
     private Optional<String> askPromotion() {
-        ChoiceDialog<String> dlg = new ChoiceDialog<>("Hậu", "Hậu", "Xe", "Tượng", "Mã");
+        ChoiceDialog<String> dlg = Theme.style(new ChoiceDialog<>("Hậu", "Hậu", "Xe", "Tượng", "Mã"));
         dlg.setTitle("Phong cấp");
         dlg.setHeaderText("Chọn quân để phong cấp");
         return dlg.showAndWait().map(choice -> switch (choice) {
@@ -200,4 +271,4 @@ public class BoardView extends GridPane {
     private static int squareIndex(String name) {
         return (8 - (name.charAt(1) - '0')) * 8 + (name.charAt(0) - 'a');
     }
-}
+}

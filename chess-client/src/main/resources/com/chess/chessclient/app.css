@@ -1,0 +1,278 @@
+/* ==========================================================================
+   Giao diện chung của Online Chess.
+   Chữ lớn và tương phản cao để trình chiếu bằng máy chiếu.
+   Màu đặt một lần ở .root (looked-up colors), các phần khác dùng lại.
+   ========================================================================== */
+
+.root {
+    /* Bảng màu theo kiểu Apple: nền xám rất nhạt, thẻ trắng, xanh dương hệ thống */
+    -c-bg:          #F5F5F7;
+    -c-surface:     #FFFFFF;
+    -c-ink:         #1D1D1F;   /* chữ chính */
+    -c-muted:       #6E6E73;   /* chữ phụ */
+    -c-line:        #D2D2D7;
+    -c-fill:        #E8E8ED;   /* nền nút phụ */
+    -c-accent:      #0071E3;   /* xanh dương */
+    -c-accent-dark: #0058B0;
+    -c-accent-soft: #E8F2FF;
+    -c-gold:        #FF9F0A;
+    -c-danger:      #E3342F;
+    -c-danger-soft: #FDECEC;
+    -c-ok:          #248A3D;
+    -c-bar:         rgba(255,255,255,0.92);   /* thanh trên cùng */
+
+    -fx-font-family: "Segoe UI";   /* Windows; máy Mac sẽ tự dùng San Francisco */
+    -fx-font-size: 19px;
+    -fx-background-color: -c-bg;
+    -fx-text-fill: -c-ink;
+}
+
+.label { -fx-text-fill: -c-ink; }
+
+/* ---------- Thanh trên cùng ---------- */
+.top-bar {
+    -fx-background-color: -c-bar;
+    -fx-border-color: transparent transparent -c-line transparent;
+    -fx-padding: 14 28 14 28;
+    -fx-spacing: 18;
+    -fx-alignment: center-left;
+}
+.top-bar .label { -fx-text-fill: -c-ink; }
+.brand { -fx-font-size: 26px; -fx-font-weight: bold; }
+.top-bar .brand-mark { -fx-font-size: 30px; -fx-text-fill: -c-ink; }
+.user-chip {
+    -fx-background-color: -c-fill;
+    -fx-background-radius: 999;
+    -fx-padding: 6 18 6 18;
+    -fx-font-size: 20px;
+}
+.top-bar .button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -c-accent;
+}
+.top-bar .button:hover { -fx-background-color: -c-accent-soft; }
+
+/* ---------- Thẻ (khung trắng bo góc) ---------- */
+.card {
+    -fx-background-color: -c-surface;
+    -fx-background-radius: 18;
+    -fx-border-color: transparent;
+    -fx-border-radius: 18;
+    -fx-padding: 22;
+    -fx-spacing: 14;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 24, 0, 0, 6);
+}
+
+/* ---------- Chữ ---------- */
+.title    { -fx-font-size: 36px; -fx-font-weight: bold; }
+.subtitle { -fx-font-size: 20px; -fx-text-fill: -c-muted; }
+.h2       { -fx-font-size: 24px; -fx-font-weight: bold; }
+.muted    { -fx-text-fill: -c-muted; }
+.field-label { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -c-muted; }
+
+.msg-error {
+    -fx-text-fill: -c-danger;
+    -fx-font-weight: bold;
+}
+.msg-ok {
+    -fx-text-fill: -c-ok;
+    -fx-font-weight: bold;
+}
+
+/* ---------- Nút ---------- */
+.button {
+    -fx-font-size: 19px;
+    -fx-padding: 10 24 10 24;
+    -fx-background-color: -c-fill;
+    -fx-background-radius: 999;
+    -fx-border-color: transparent;
+    -fx-border-radius: 999;
+    -fx-text-fill: -c-ink;
+    -fx-cursor: hand;
+}
+.button:hover   { -fx-background-color: derive(-c-fill, -5%); }
+.button:pressed { -fx-background-color: derive(-c-fill, -12%); }
+.button:focused { -fx-border-color: rgba(0,113,227,0.45); -fx-border-width: 2; }
+.button:disabled { -fx-opacity: 0.5; }
+
+.button.primary {
+    -fx-background-color: -c-accent;
+    -fx-border-color: -c-accent;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+}
+.button.primary:hover   { -fx-background-color: -c-accent-dark; }
+.button.primary:pressed { -fx-background-color: derive(-c-accent-dark, -10%); }
+
+.button.danger {
+    -fx-text-fill: -c-danger;
+}
+.button.danger:hover { -fx-background-color: -c-danger-soft; }
+
+.button.big {
+    -fx-font-size: 22px;
+    -fx-padding: 14 34 14 34;
+}
+
+/* ---------- Ô nhập ---------- */
+.text-field, .password-field {
+    -fx-font-size: 20px;
+    -fx-padding: 10 14 10 14;
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 12;
+    -fx-border-color: -c-line;
+    -fx-border-radius: 12;
+    -fx-pref-width: 340px;
+}
+.text-field:focused, .password-field:focused {
+    -fx-border-color: -c-accent;
+    -fx-border-width: 2;
+}
+
+/* Chọn chế độ ghép: radio dạng thẻ */
+.mode-option {
+    -fx-font-size: 19px;
+    -fx-padding: 10 16 10 16;
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 12;
+    -fx-border-color: -c-line;
+    -fx-border-radius: 12;
+    -fx-pref-width: 340px;
+}
+.mode-option:selected {
+    -fx-background-color: -c-accent-soft;
+    -fx-border-color: -c-accent;
+    -fx-border-width: 2;
+}
+
+/* ---------- Bảng ---------- */
+.table-view {
+    -fx-font-size: 19px;
+    -fx-background-color: transparent;
+    -fx-border-color: -c-line;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 0;
+    -fx-fixed-cell-size: 46;
+}
+.table-view .column-header-background {
+    -fx-background-color: -c-bg;
+    -fx-background-radius: 10 10 0 0;
+}
+.table-view .column-header, .table-view .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-size: 46;
+}
+.table-view .column-header .label {
+    -fx-font-weight: bold;
+    -fx-text-fill: -c-muted;
+    -fx-alignment: center-left;
+    -fx-padding: 0 0 0 10;
+}
+.table-row-cell { -fx-background-color: -c-surface; -fx-table-cell-border-color: #EDEDF0; }
+.table-row-cell:odd { -fx-background-color: #FAFAFC; }
+.table-row-cell:selected { -fx-background-color: -c-accent; }
+.table-row-cell:selected .text { -fx-fill: #FFFFFF; }
+.table-cell { -fx-padding: 0 10 0 10; -fx-alignment: center-left; }
+.table-view .placeholder .label { -fx-text-fill: -c-muted; }
+
+.list-view {
+    -fx-font-size: 19px;
+    -fx-border-color: -c-line;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-fixed-cell-size: 46;
+}
+.list-cell { -fx-padding: 0 12 0 12; -fx-alignment: center-left; }
+
+/* ---------- Thanh dưới cùng ---------- */
+.action-bar {
+    -fx-background-color: -c-surface;
+    -fx-border-color: -c-line transparent transparent transparent;
+    -fx-padding: 16 28 16 28;
+    -fx-spacing: 16;
+    -fx-alignment: center-left;
+}
+.status-text { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -c-accent; }
+
+/* ---------- Màn hình ván cờ ---------- */
+.board-frame {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 18;
+    -fx-padding: 14;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 28, 0, 0, 8);
+}
+.coord { -fx-text-fill: -c-muted; -fx-font-size: 17px; -fx-font-weight: bold; }
+
+.player-card {
+    -fx-background-color: -c-bg;
+    -fx-background-radius: 14;
+    -fx-border-color: transparent;
+    -fx-border-radius: 14;
+    -fx-padding: 12 16 12 16;
+    -fx-spacing: 12;
+    -fx-alignment: center-left;
+}
+.player-card.active {
+    -fx-background-color: -c-accent-soft;
+    -fx-border-color: -c-accent;
+    -fx-border-width: 2;
+}
+.player-name   { -fx-font-size: 22px; -fx-font-weight: bold; }
+.player-rating { -fx-font-size: 18px; -fx-text-fill: -c-muted; }
+.player-piece  { -fx-font-size: 40px; }
+
+.turn-pill {
+    -fx-background-radius: 999;
+    -fx-padding: 10 20 10 20;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+}
+.turn-pill.mine   { -fx-background-color: -c-accent; -fx-text-fill: #FFFFFF; }
+.turn-pill.theirs { -fx-background-color: -c-fill; -fx-text-fill: -c-muted; }
+
+.draw-offer {
+    -fx-background-color: #FFF6E5;
+    -fx-background-radius: 14;
+    -fx-border-color: -c-gold;
+    -fx-border-radius: 14;
+    -fx-padding: 14;
+    -fx-spacing: 10;
+}
+.draw-offer .label { -fx-font-weight: bold; }
+
+/* ---------- Hộp thoại ---------- */
+.dialog-pane {
+    -fx-background-color: -c-surface;
+    -fx-font-size: 20px;
+    -fx-padding: 8;
+}
+.dialog-pane > .header-panel {
+    -fx-background-color: -c-bg;
+    -fx-padding: 16 20 16 20;
+}
+.dialog-pane > .header-panel .label { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: -c-ink; }
+.dialog-pane > .content.label { -fx-font-size: 20px; -fx-padding: 18 20 18 20; -fx-wrap-text: true; }
+.dialog-pane .button-bar .button { -fx-min-width: 120px; }
+.dialog-pane .button-bar .button:default {
+    -fx-background-color: -c-accent;
+    -fx-border-color: -c-accent;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-weight: bold;
+}
+.choice-box, .combo-box { -fx-font-size: 20px; }
+
+/* ---------- Màn hình đăng nhập ---------- */
+.hero {
+    -fx-background-color: linear-gradient(to bottom, #2C2C2E, #000000);
+    -fx-padding: 56;
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+}
+.hero .label { -fx-text-fill: #FFFFFF; }
+.hero .hero-mark  { -fx-font-size: 150px; -fx-text-fill: #F5F5F7; }
+.hero .hero-title { -fx-font-size: 52px; -fx-font-weight: bold; }
+.hero .hero-sub   { -fx-font-size: 22px; -fx-text-fill: #A1A1A6; }

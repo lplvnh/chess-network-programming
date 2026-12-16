@@ -36,16 +36,11 @@ public class LobbyView implements Screen {
     public LobbyView(ChessApp app) {
         this.app = app;
 
-        // ----- Thanh trên: tên, rating, đăng xuất -----
-        header.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        // ----- Thanh trên: tên, rating, chế độ, đăng xuất -----
+        header.getStyleClass().add("user-chip");
         updateHeader();
-        Button logoutBtn = new Button("Đăng xuất");
+        Button logoutBtn = Theme.button("Đăng xuất");
         logoutBtn.setOnAction(e -> app.send("LOGOUT"));
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);              // đẩy nút sang phải
-        HBox top = new HBox(10, header, spacer, logoutBtn);
-        top.setAlignment(Pos.CENTER_LEFT);
-        top.setPadding(new Insets(10));
 
         // ----- Bảng người online: dòng USER|name|rating|mode|status -----
         onlineTable.getColumns().add(column("Tên", 1));
@@ -55,10 +50,13 @@ public class LobbyView implements Screen {
         statusCol.setCellValueFactory(d -> new SimpleStringProperty(statusText(d.getValue()[4])));
         onlineTable.getColumns().add(statusCol);
         onlineTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        onlineTable.setPlaceholder(Theme.label("Chưa có ai online", "muted"));
 
-        Button refreshOnlineBtn = new Button("Làm mới");
+        Button refreshOnlineBtn = Theme.button("Làm mới");
         refreshOnlineBtn.setOnAction(e -> app.send("LIST_ONLINE"));      // chỉ làm mới bảng online
-        VBox left = new VBox(8, new HBox(10, new Label("Người đang online"), refreshOnlineBtn), onlineTable);
+        VBox left = Theme.card(
+                Theme.cardHeader("Người đang online", refreshOnlineBtn),
+                onlineTable);
         VBox.setVgrow(onlineTable, Priority.ALWAYS);
 
         // ----- Bảng xếp hạng: dòng RANK|rank|name|rating|W|D|L -----
@@ -69,19 +67,25 @@ public class LobbyView implements Screen {
         rankTable.getColumns().add(column("Hòa", 5));
         rankTable.getColumns().add(column("Thua", 6));
         rankTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        Button refreshRankBtn = new Button("Làm mới");
+        rankTable.setPlaceholder(Theme.label("Chưa có dữ liệu", "muted"));
+        myRankLabel.getStyleClass().add("status-text");
+        Button refreshRankBtn = Theme.button("Làm mới");
         refreshRankBtn.setOnAction(e -> app.send("LEADERBOARD|10"));    // chỉ làm mới bảng xếp hạng
-        VBox right = new VBox(8, new HBox(10, new Label("Bảng xếp hạng"), refreshRankBtn), rankTable, myRankLabel);
+        VBox right = Theme.card(
+                Theme.cardHeader("Bảng xếp hạng", refreshRankBtn),
+                rankTable, myRankLabel);
         VBox.setVgrow(rankTable, Priority.ALWAYS);
 
-        HBox center = new HBox(16, left, right);
+        HBox center = new HBox(24, left, right);
         HBox.setHgrow(left, Priority.ALWAYS);
         HBox.setHgrow(right, Priority.ALWAYS);
-        center.setPadding(new Insets(10));
+        left.setPrefWidth(1);                    // hai thẻ chia đều chiều ngang
+        right.setPrefWidth(1);
+        center.setPadding(new Insets(24));
 
-        // ----- Thanh dưới: nút chức năng (C5, C8 sẽ gắn việc) -----
-
-        Button roomBtn = new Button("Tạo phòng");
+        // ----- Thanh dưới: nút chức năng -----
+        findBtn.getStyleClass().addAll("primary", "big");
+        Button roomBtn = Theme.button("Tạo phòng", "big");
         findBtn.setOnAction(e -> {
             closeAllInvites();
             if (!searching) app.send("FIND_MATCH");
@@ -92,11 +96,11 @@ public class LobbyView implements Screen {
             closeAllInvites();
             app.send("CREATE_ROOM");
         });
-        HBox bottom = new HBox(12, findBtn, roomBtn, status);
-        bottom.setAlignment(Pos.CENTER);
-        bottom.setPadding(new Insets(12));
+        status.getStyleClass().add("status-text");
+        HBox bottom = new HBox(findBtn, roomBtn, status);
+        bottom.getStyleClass().add("action-bar");
 
-        root.setTop(top);
+        root.setTop(Theme.topBar(header, logoutBtn));
         root.setCenter(center);
         root.setBottom(bottom);
 
@@ -109,8 +113,8 @@ public class LobbyView implements Screen {
         ButtonType accept  = new ButtonType("Đồng ý", ButtonBar.ButtonData.YES);
         ButtonType decline = new ButtonType("Từ chối", ButtonBar.ButtonData.NO);
 
-        Alert dlg = new Alert(Alert.AlertType.CONFIRMATION,
-                host + " (" + rating + ") mời bạn chơi một ván.", accept, decline);
+        Alert dlg = Theme.style(new Alert(Alert.AlertType.CONFIRMATION,
+                host + " (" + rating + ") mời bạn chơi một ván.", accept, decline));
         dlg.setTitle("Lời mời – phòng " + roomId);
         dlg.setHeaderText(null);
         dlg.initModality(Modality.NONE);          // không chặn cửa sổ chính
@@ -225,7 +229,7 @@ public class LobbyView implements Screen {
     }
 
     private void updateHeader() {
-        header.setText("♚ " + app.myUser + " · " + app.myRating + " · " + app.myMode);
+        header.setText(app.myUser + " · " + app.myRating + " · " + app.myMode);
     }
 
     // Tạo một cột hiển thị phần tử thứ 'index' của mỗi dòng String[]
@@ -235,7 +239,7 @@ public class LobbyView implements Screen {
         return col;
     }
 
-    private static String statusText(String s) {
+    static String statusText(String s) {          // RoomView dùng lại
         return switch (s) {
             case "IDLE"   -> "Rảnh";
             case "QUEUED" -> "Đang tìm trận";
@@ -244,4 +248,4 @@ public class LobbyView implements Screen {
             default       -> s;
         };
     }
-}
+}
