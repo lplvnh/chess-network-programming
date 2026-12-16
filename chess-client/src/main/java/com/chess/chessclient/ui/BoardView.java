@@ -5,11 +5,17 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.layout.GridPane;
 
+import com.chess.chessclient.game.Chess;
+
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-// Bàn cờ 8x8: vẽ từ FEN, cho người chơi chọn nước đi, báo ra ngoài qua onMove
+// Bàn cờ 8x8: vẽ từ FEN, cho người chơi chọn nước đi, báo ra ngoài qua onMove.
+// Validate phía client: chỉ cho đi các nước hợp lệ theo luật cờ (lớp Chess),
+// nước sai bị chặn ngay tại đây và báo qua onReject, không gửi lên server.
+// Server vẫn kiểm tra lại mọi nước đi (406 ILLEGAL) vì không tin client.
 public class BoardView extends GridPane {
     private static final Map<Character, String> GLYPH = Map.ofEntries(
             Map.entry('K', "♔"), Map.entry('Q', "♕"), Map.entry('R', "♖"),
@@ -25,6 +31,10 @@ public class BoardView extends GridPane {
     private int selected = -1;                       // ô đang chọn, -1 = chưa chọn
     private int lastFrom = -1, lastTo = -1;          // nước vừa đi (tô sáng)
     private Consumer<String> onMove = uci -> { };
+    private Consumer<String> onReject = reason -> { };
+
+    private Chess.Position pos;                      // thế cờ đầy đủ đọc từ FEN (null nếu FEN hỏng)
+    private List<Chess.Move> legal;                  // nước hợp lệ của mình, null = không biết
 
     public BoardView() {
         for (int sq = 0; sq < 64; sq++) {
@@ -41,6 +51,7 @@ public class BoardView extends GridPane {
 
     // ----- API cho GameView -----
     public void setOnMove(Consumer<String> handler) { onMove = handler; }
+    public void setOnReject(Consumer<String> handler) { onReject = handler; }
 
     public void setMyColor(String color) {           // "WHITE" / "BLACK"
         myColor = color.equals("WHITE") ? 'w' : 'b';
@@ -51,6 +62,9 @@ public class BoardView extends GridPane {
     public void setEnabled(boolean on) {
         enabled = on;
         if (!on) selected = -1;
+        // Tới lượt mình: tính sẵn mọi nước hợp lệ. Nếu không đọc được FEN thì để null,
+        // khi đó client không chặn gì và để server quyết định.
+        legal = (on && pos != null) ? Chess.legalMoves(pos) : null;
         repaint();
     }
 
@@ -62,6 +76,8 @@ public class BoardView extends GridPane {
 
     // Đọc phần 1 của FEN vào mảng board (cùng cách parseFen bên server)
     public void setFen(String fen) {
+        pos = Chess.parseFen(fen);
+        legal = null;                                // thế cờ mới: tính lại khi setEnabled(true)
         String placement = fen.split(" ")[0];
         int sq = 0;
         for (char ch : placement.toCharArray()) {
@@ -94,6 +110,7 @@ public class BoardView extends GridPane {
             String bg = ((r + c) % 2 == 0) ? "#f0d9b5" : "#b58863";   // ô sáng / ô tối
             if (sq == lastFrom || sq == lastTo) bg = "#cdd26a";        // nước vừa đi
             if (sq == selected) bg = "#f6f669";                        // ô đang chọn
+            else if (isTarget(selected, sq)) bg = ((r + c) % 2 == 0) ? "#b9dd9b" : "#8fbf6a"; // ô đi được
             cells[sq].setText(board[sq] == '.' ? "" : GLYPH.get(board[sq]));
             cells[sq].setStyle("-fx-background-color: " + bg + "; -fx-background-radius: 0;"
                     + "-fx-font-size: 36px; -fx-padding: 0;");
@@ -106,13 +123,23 @@ public class BoardView extends GridPane {
         char piece = board[sq];
         boolean mine = piece != '.' && (Character.isUpperCase(piece) ? 'w' : 'b') == myColor;
 
-        if (selected == -1) {                         // lần bấm 1: phải chọn quân của mình
-            if (mine) selected = sq;
+        if (selected == -1 || mine && sq != selected) {   // lần bấm 1 (hoặc đổi sang quân khác của mình)
+            if (!mine) return;                             // chọn ô trống / quân đối thủ: bỏ qua
+            if (legal != null && !hasMoveFrom(sq)) {
+                onReject.accept("Quân này không có nước đi hợp lệ");
+                selected = -1;
+            } else {
+                selected = sq;                             // tô sáng các ô quân này đi được
+            }
         } else if (sq == selected) {                  // bấm lại chính nó: bỏ chọn
             selected = -1;
-        } else if (mine) {                            // bấm quân khác của mình: đổi lựa chọn
-            selected = sq;
         } else {                                      // lần bấm 2: ô đích → tạo nước đi
+            if (legal != null && !isTarget(selected, sq)) {   // VALIDATE: nước sai luật → chặn, không gửi
+                onReject.accept("Nước đi không hợp lệ: " + squareName(selected) + squareName(sq));
+                selected = -1;
+                repaint();
+                return;
+            }
             String uci = squareName(selected) + squareName(sq);
             if (isPromotion(selected, sq)) {
                 Optional<String> promo = askPromotion();
@@ -127,8 +154,27 @@ public class BoardView extends GridPane {
         repaint();
     }
 
-    // Tốt đi tới hàng cuối? (hàng 0 = rank 8, hàng 7 = rank 1)
+    // Quân ở ô from có ít nhất một nước hợp lệ?
+    private boolean hasMoveFrom(int from) {
+        for (Chess.Move m : legal) if (m.from() == from) return true;
+        return false;
+    }
+
+    // from → to có phải nước hợp lệ không? (false nếu chưa chọn quân hoặc chưa biết nước hợp lệ)
+    private boolean isTarget(int from, int to) {
+        if (from == -1 || legal == null) return false;
+        for (Chess.Move m : legal) if (m.from() == from && m.to() == to) return true;
+        return false;
+    }
+
+    // Nước này có phải phong cấp không? Có danh sách nước hợp lệ thì hỏi luật cờ
+    // (chỉ khi nước đó thật sự là phong cấp); không có thì đoán theo hàng cuối như trước.
     private boolean isPromotion(int from, int to) {
+        if (legal != null) {
+            for (Chess.Move m : legal)
+                if (m.from() == from && m.to() == to && m.promo() != 0) return true;
+            return false;
+        }
         char p = board[from];
         int toRow = to / 8;
         return (p == 'P' && toRow == 0) || (p == 'p' && toRow == 7);
@@ -154,4 +200,4 @@ public class BoardView extends GridPane {
     private static int squareIndex(String name) {
         return (8 - (name.charAt(1) - '0')) * 8 + (name.charAt(0) - 'a');
     }
-}
+}
