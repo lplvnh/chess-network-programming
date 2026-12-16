@@ -30,6 +30,11 @@ public class GameView implements Screen {
     private boolean over = false;
     private final List<Message> pending = new ArrayList<>();
 
+    // Trạng thái cầu hòa, theo dõi giống server (drawOfferBy, mustMoveBeforeOffer)
+    // để client tự chặn lời cầu hòa chắc chắn bị từ chối, không gửi lên server.
+    private boolean myOfferPending = false;       // mình đã cầu hòa, đối thủ chưa trả lời
+    private boolean mustMoveBeforeOffer = false;  // đã cầu hòa, phải đi thêm một nước mới được cầu hòa lại
+
     // msg = GAME_START|room_id|source|color|opp|opp_rating|fen
     public GameView(ChessApp app, Message msg) {
         this.app = app;
@@ -42,6 +47,7 @@ public class GameView implements Screen {
 
         board.setMyColor(myColor);
         board.setFen(fen);
+        board.setOnReject(status::setText);       // nước sai luật bị chặn ở client: chỉ báo lỗi
         board.setOnMove(uci -> {
             board.setEnabled(false);              // khóa tới khi server trả lời
             status.setText("");
@@ -72,7 +78,11 @@ public class GameView implements Screen {
 
         // Cầu hòa
         Button drawBtn = new Button("Cầu hòa");
-        drawBtn.setOnAction(e -> app.send("OFFER_DRAW"));
+        drawBtn.setOnAction(e -> {
+            String reason = drawOfferProblem();
+            if (reason != null) { status.setText(reason); return; }   // VALIDATE: không gửi
+            app.send("OFFER_DRAW");
+        });
 
         // Thanh trả lời lời cầu hòa (ẩn sẵn)
         Button acceptBtn = new Button("Đồng ý");
@@ -107,6 +117,15 @@ public class GameView implements Screen {
         };
     }
 
+    // Lý do không được cầu hòa lúc này (cùng điều kiện với server), null nếu được
+    private String drawOfferProblem() {
+        if (over) return "Ván đã kết thúc";
+        if (myOfferPending) return "Lời cầu hòa của bạn đang chờ đối thủ trả lời";
+        if (drawOfferBar.isVisible()) return "Đối thủ đang đề nghị hòa: hãy Đồng ý hoặc Từ chối";
+        if (mustMoveBeforeOffer) return "Hãy đi thêm một nước trước khi cầu hòa lại";
+        return null;
+    }
+
     private void showDrawOffer(boolean show) {
         drawOfferBar.setVisible(show);
         drawOfferBar.setManaged(show);    // ẩn hẳn, không chiếm chỗ
@@ -121,6 +140,7 @@ public class GameView implements Screen {
         switch (msg.command()) {
             case "MOVE" -> {
                 if (msg.isOk()) {                         // 200|MOVE|uci|flag|fen
+                    mustMoveBeforeOffer = false;          // đã đi thêm nước → được cầu hòa lại
                     board.setFen(msg.arg(2));
                     board.setLastMove(msg.arg(0));
                     updateTurn(msg.arg(2));
@@ -140,16 +160,22 @@ public class GameView implements Screen {
                 updateTurn(msg.arg(2));
                 status.setText(msg.arg(1).equals("CHECK") ? "Bạn đang bị chiếu!" : "");
             }
-            case "OFFER_DRAW" -> status.setText(switch (msg.code()) {
-                case 200 -> "Đã gửi lời cầu hòa";
-                default  -> switch (msg.arg(0)) {
-                    case "ALREADY_PENDING" -> "Đang có lời cầu hòa chờ trả lời";
-                    case "WAIT_YOUR_MOVE"  -> "Hãy đi thêm một nước trước khi cầu hòa lại";
-                    default                -> "Lỗi: " + msg.arg(0);
-                };
-            });
+            case "OFFER_DRAW" -> {
+                if (msg.isOk()) { myOfferPending = true; mustMoveBeforeOffer = true; }
+                status.setText(switch (msg.code()) {
+                    case 200 -> "Đã gửi lời cầu hòa";
+                    default  -> switch (msg.arg(0)) {
+                        case "ALREADY_PENDING" -> "Đang có lời cầu hòa chờ trả lời";
+                        case "WAIT_YOUR_MOVE"  -> "Hãy đi thêm một nước trước khi cầu hòa lại";
+                        default                -> "Lỗi: " + msg.arg(0);
+                    };
+                });
+            }
             case "DRAW_OFFERED"  -> showDrawOffer(true);
-            case "DRAW_DECLINED" -> status.setText("Đối thủ từ chối hòa");
+            case "DRAW_DECLINED" -> {
+                myOfferPending = false;
+                status.setText("Đối thủ từ chối hòa");
+            }
             case "DECLINE_DRAW", "ACCEPT_DRAW", "RESIGN" -> { }   // 200: không cần làm gì, chờ bản tin tiếp
             case "GAME_OVER" -> showGameOver(msg);
             default -> { }
@@ -192,4 +218,4 @@ public class GameView implements Screen {
         over = true;
         alert.show();
     }
-}
+}

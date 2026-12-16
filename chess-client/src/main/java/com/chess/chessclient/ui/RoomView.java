@@ -73,6 +73,12 @@ public class RoomView implements Screen {
         if (row == null) { status.setText("Hãy chọn một người trong bảng"); return; }
         String name = row[1];
         if (name.equals(app.myUser)) { status.setText("Không thể tự mời mình"); return; }
+        // VALIDATE: cột trạng thái (USER|name|rating|mode|status) phải là IDLE, nếu không
+        // server chắc chắn trả 409 USER_BUSY. Bảng có thể đã cũ nên server vẫn kiểm tra lại.
+        if (!row[4].equals("IDLE")) {
+            status.setText("Người này đang bận (" + row[4] + "), hãy bấm Làm mới hoặc chọn người khác");
+            return;
+        }
         status.setText("");
         app.send("INVITE|" + name);
     }
@@ -112,4 +118,4 @@ public class RoomView implements Screen {
         col.setCellValueFactory(d -> new SimpleStringProperty(d.getValue()[index]));
         return col;
     }
-}
+}
