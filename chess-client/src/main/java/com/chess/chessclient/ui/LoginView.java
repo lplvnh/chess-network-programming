@@ -17,10 +17,10 @@ public class LoginView implements Screen {
     private final TextField hostField = new TextField("localhost");
     private final TextField userField = new TextField();
     private final PasswordField passField = new PasswordField();
-    private final RadioButton randomBtn = new RadioButton("Ngẫu nhiên (RANDOM)");
-    private final RadioButton rankedBtn = new RadioButton("Theo trình độ (RANKED)");
-    private final Button loginBtn = Theme.button("Đăng nhập", "primary", "big");
-    private final Button registerBtn = Theme.button("Đăng ký", "big");
+    private final RadioButton randomBtn = new RadioButton("Random (RANDOM)");
+    private final RadioButton rankedBtn = new RadioButton("By rating (RANKED)");
+    private final Button loginBtn = Theme.button("Log in", "primary", "big");
+    private final Button registerBtn = Theme.button("Register", "big");
     private final Label status = new Label();
 
     public LoginView(ChessApp app, String initialStatus) {
@@ -30,8 +30,8 @@ public class LoginView implements Screen {
         VBox hero = new VBox(
                 Theme.label("♞", "hero-mark"),
                 Theme.label("Online Chess", "hero-title"),
-                Theme.label("Cờ vua trực tuyến qua TCP", "hero-sub"),
-                Theme.label("IT4062E · Lập trình mạng", "hero-sub"));
+                Theme.label("Real-time chess over TCP", "hero-sub"),
+                Theme.label("IT4062E · Network Programming", "hero-sub"));
         hero.getStyleClass().add("hero");
         hero.setPrefWidth(520);
         hero.setMinWidth(420);
@@ -45,9 +45,9 @@ public class LoginView implements Screen {
         randomBtn.getStyleClass().add("mode-option");
         rankedBtn.getStyleClass().add("mode-option");
 
-        hostField.setPromptText("localhost hoặc IP máy chạy server");
-        userField.setPromptText("3–20 ký tự: chữ, số, _");
-        passField.setPromptText("4–32 ký tự, không dấu cách");
+        hostField.setPromptText("localhost or the server's IP");
+        userField.setPromptText("3–20 chars: letters, digits, _");
+        passField.setPromptText("4–32 chars, no spaces");
 
         HBox buttons = new HBox(14, loginBtn, registerBtn);
         buttons.setAlignment(Pos.CENTER_LEFT);
@@ -58,11 +58,11 @@ public class LoginView implements Screen {
         status.setMaxWidth(340);
 
         VBox form = Theme.card(
-                Theme.label("Đăng nhập", "title"),
+                Theme.label("Sign in", "title"),
                 field("Server", hostField),
-                field("Tên đăng nhập", userField),
-                field("Mật khẩu", passField),
-                field("Chế độ ghép trận", new VBox(8, randomBtn, rankedBtn)),
+                field("Username", userField),
+                field("Password", passField),
+                field("Matchmaking mode", new VBox(8, randomBtn, rankedBtn)),
                 buttons,
                 status);
         form.setMaxWidth(420);
@@ -95,20 +95,20 @@ public class LoginView implements Screen {
 
         // Kiểm tra trước ở client (cùng quy tắc với server)
         if (!user.matches("[A-Za-z0-9_]{3,20}")) {
-            showError("Tên: 3–20 ký tự, chỉ gồm chữ, số, dấu _");
+            showError("Username: 3–20 characters, letters, digits and _ only");
             return;
         }
         if (!pass.matches("[!-~]{4,32}")) {                 // ký tự in được, không dấu cách
-            showError("Mật khẩu: 4–32 ký tự, không dấu cách");
+            showError("Password: 4–32 characters, no spaces");
             return;
         }
         if (pass.contains("|")) {
-            showError("Mật khẩu không được chứa dấu |");
+            showError("Password must not contain |");
             return;
         }
 
         if (!app.ensureConnected(hostField.getText().trim())) {
-            showError("Không kết nối được tới server");
+            showError("Cannot connect to the server");
             return;
         }
 
@@ -126,7 +126,7 @@ public class LoginView implements Screen {
         switch (msg.command()) {
             case "REGISTER" -> {
                 setBusy(false);
-                if (msg.isOk()) showInfo("Đăng ký thành công, hãy đăng nhập");
+                if (msg.isOk()) showInfo("Registered successfully, please log in");
                 else showError(errorText(msg));
             }
             case "LOGIN" -> {
@@ -148,12 +148,12 @@ public class LoginView implements Screen {
     // Đổi mã lỗi của server sang câu tiếng Việt
     private String errorText(Message msg) {
         return switch (msg.arg(0)) {
-            case "BAD_FORMAT"          -> "Dữ liệu không hợp lệ";
-            case "USERNAME_TAKEN"      -> "Tên đăng nhập đã tồn tại";
-            case "INVALID_CREDENTIALS" -> "Sai tên đăng nhập hoặc mật khẩu";
-            case "ALREADY_ONLINE"      -> "Tài khoản đang đăng nhập ở nơi khác";
-            case "WRONG_STATE"         -> "Bạn đã đăng nhập rồi";
-            default                    -> "Lỗi " + msg.code() + ": " + msg.arg(0);
+            case "BAD_FORMAT"          -> "Invalid data";
+            case "USERNAME_TAKEN"      -> "Username already taken";
+            case "INVALID_CREDENTIALS" -> "Wrong username or password";
+            case "ALREADY_ONLINE"      -> "This account is already logged in elsewhere";
+            case "WRONG_STATE"         -> "You are already logged in";
+            default                    -> "Error " + msg.code() + ": " + msg.arg(0);
         };
     }
 

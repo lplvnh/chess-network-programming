@@ -61,14 +61,14 @@ public class GameView implements Screen {
         });
 
         // ----- Thẻ người chơi: đối thủ ở trên, mình ở dưới (giống bàn cờ) -----
-        oppCard = playerCard(opp, oppRating, !iAmWhite, "Đối thủ");
-        meCard  = playerCard(app.myUser, String.valueOf(app.myRating), iAmWhite, "Bạn");
+        oppCard = playerCard(opp, oppRating, !iAmWhite, "Opponent");
+        meCard  = playerCard(app.myUser, String.valueOf(app.myRating), iAmWhite, "You");
 
         // Xin thua: hỏi lại trước khi gửi
-        Button resignBtn = Theme.button("Xin thua", "danger");
+        Button resignBtn = Theme.button("Resign", "danger");
         resignBtn.setOnAction(e -> {
             Alert confirm = Theme.style(new Alert(Alert.AlertType.CONFIRMATION,
-                    "Bạn chắc chắn muốn xin thua?", ButtonType.YES, ButtonType.NO));
+                    "Are you sure you want to resign?", ButtonType.YES, ButtonType.NO));
             confirm.setHeaderText(null);
             // !over: trong lúc hộp thoại mở, ván có thể đã kết thúc (bị chiếu hết...) → không gửi
             if (confirm.showAndWait().orElse(ButtonType.NO) == ButtonType.YES && !over)
@@ -76,7 +76,7 @@ public class GameView implements Screen {
         });
 
         // Cầu hòa
-        Button drawBtn = Theme.button("Cầu hòa");
+        Button drawBtn = Theme.button("Offer draw");
         drawBtn.setOnAction(e -> {
             String reason = drawOfferProblem();
             if (reason != null) { status.setText(reason); return; }   // VALIDATE: không gửi
@@ -84,11 +84,11 @@ public class GameView implements Screen {
         });
 
         // Khung trả lời lời cầu hòa (ẩn sẵn)
-        Button acceptBtn = Theme.button("Đồng ý", "primary");
-        Button declineBtn = Theme.button("Từ chối");
+        Button acceptBtn = Theme.button("Accept", "primary");
+        Button declineBtn = Theme.button("Decline");
         acceptBtn.setOnAction(e -> { app.send("ACCEPT_DRAW"); showDrawOffer(false); });
         declineBtn.setOnAction(e -> { app.send("DECLINE_DRAW"); showDrawOffer(false); });
-        drawOfferBar.getChildren().addAll(new Label("Đối thủ đề nghị hòa"), new HBox(10, acceptBtn, declineBtn));
+        drawOfferBar.getChildren().addAll(new Label("Your opponent offers a draw"), new HBox(10, acceptBtn, declineBtn));
         drawOfferBar.getStyleClass().add("draw-offer");
         showDrawOffer(false);
 
@@ -130,7 +130,7 @@ public class GameView implements Screen {
                 + "-fx-text-fill: " + (white ? "#FFFFFF" : "#141414") + ";"
                 + (white ? "-fx-effect: dropshadow(gaussian, #141414, 3, 1.0, 0, 0);" : ""));
         VBox text = new VBox(2, Theme.label(name, "player-name"),
-                Theme.label(role + " · " + (white ? "Trắng" : "Đen") + " · " + rating, "player-rating"));
+                Theme.label(role + " · " + (white ? "White" : "Black") + " · " + rating, "player-rating"));
         HBox card = new HBox(piece, text);
         card.getStyleClass().add("player-card");
         return card;
@@ -138,40 +138,40 @@ public class GameView implements Screen {
 
     // "Ván R1 · Ghép theo trình độ" trên một dòng
     private static HBox titleRow(String roomId, String source) {
-        HBox row = new HBox(10, Theme.label("Ván " + roomId, "h2"), Theme.label("· " + sourceText(source), "muted"));
+        HBox row = new HBox(10, Theme.label("Game " + roomId, "h2"), Theme.label("· " + sourceText(source), "muted"));
         row.setAlignment(Pos.CENTER_LEFT);
         return row;
     }
 
     private static String sourceText(String source) {
         return switch (source) {
-            case "RANDOM" -> "Ghép ngẫu nhiên";
-            case "RANKED" -> "Ghép theo trình độ";
-            case "ROOM"   -> "Phòng mời";
+            case "RANDOM" -> "Random match";
+            case "RANKED" -> "Ranked match";
+            case "ROOM"   -> "Private room";
             default       -> source;
         };
     }
 
     private static String reasonText(String reason) {
         return switch (reason) {
-            case "CHECKMATE"             -> "Chiếu hết";
-            case "STALEMATE"             -> "Hòa pat (hết nước đi nhưng không bị chiếu)";
-            case "RESIGN"                -> "Xin thua";
-            case "DRAW_AGREED"           -> "Hai bên đồng ý hòa";
-            case "INSUFFICIENT_MATERIAL" -> "Không đủ quân để chiếu hết";
-            case "FIFTY_MOVE"            -> "Luật 50 nước";
-            case "THREEFOLD_REPETITION"  -> "Lặp lại thế cờ 3 lần";
-            case "DISCONNECT"            -> "Đối thủ mất kết nối";
+            case "CHECKMATE"             -> "Checkmate";
+            case "STALEMATE"             -> "Stalemate (no legal moves, not in check)";
+            case "RESIGN"                -> "Resignation";
+            case "DRAW_AGREED"           -> "Draw by agreement";
+            case "INSUFFICIENT_MATERIAL" -> "Insufficient material";
+            case "FIFTY_MOVE"            -> "Fifty-move rule";
+            case "THREEFOLD_REPETITION"  -> "Threefold repetition";
+            case "DISCONNECT"            -> "Opponent disconnected";
             default                      -> reason;
         };
     }
 
     // Lý do không được cầu hòa lúc này (cùng điều kiện với server), null nếu được
     private String drawOfferProblem() {
-        if (over) return "Ván đã kết thúc";
-        if (myOfferPending) return "Lời cầu hòa của bạn đang chờ đối thủ trả lời";
-        if (drawOfferBar.isVisible()) return "Đối thủ đang đề nghị hòa: hãy Đồng ý hoặc Từ chối";
-        if (mustMoveBeforeOffer) return "Hãy đi thêm một nước trước khi cầu hòa lại";
+        if (over) return "The game is over";
+        if (myOfferPending) return "Your draw offer is still waiting for an answer";
+        if (drawOfferBar.isVisible()) return "Your opponent offered a draw: Accept or Decline it";
+        if (mustMoveBeforeOffer) return "Make a move before offering a draw again";
         return null;
     }
 
@@ -193,12 +193,12 @@ public class GameView implements Screen {
                     board.setFen(msg.arg(2));
                     board.setLastMove(msg.arg(0));
                     updateTurn(msg.arg(2));
-                    if (msg.arg(1).equals("CHECK")) status.setText("Chiếu!");
+                    if (msg.arg(1).equals("CHECK")) status.setText("Check!");
                 } else {                                  // 406 / 407 / 400
                     status.setText(switch (msg.arg(0)) {
-                        case "ILLEGAL"       -> "Nước đi không hợp lệ";
-                        case "NOT_YOUR_TURN" -> "Chưa đến lượt bạn";
-                        default              -> "Lỗi: " + msg.arg(0);
+                        case "ILLEGAL"       -> "Illegal move";
+                        case "NOT_YOUR_TURN" -> "It is not your turn";
+                        default              -> "Error: " + msg.arg(0);
                     });
                     board.setEnabled(msg.arg(0).equals("ILLEGAL"));   // sai nước: cho đi lại
                 }
@@ -207,23 +207,23 @@ public class GameView implements Screen {
                 board.setFen(msg.arg(2));
                 board.setLastMove(msg.arg(0));
                 updateTurn(msg.arg(2));
-                status.setText(msg.arg(1).equals("CHECK") ? "Bạn đang bị chiếu!" : "");
+                status.setText(msg.arg(1).equals("CHECK") ? "You are in check!" : "");
             }
             case "OFFER_DRAW" -> {
                 if (msg.isOk()) { myOfferPending = true; mustMoveBeforeOffer = true; }
                 status.setText(switch (msg.code()) {
-                    case 200 -> "Đã gửi lời cầu hòa";
+                    case 200 -> "Draw offer sent";
                     default  -> switch (msg.arg(0)) {
-                        case "ALREADY_PENDING" -> "Đang có lời cầu hòa chờ trả lời";
-                        case "WAIT_YOUR_MOVE"  -> "Hãy đi thêm một nước trước khi cầu hòa lại";
-                        default                -> "Lỗi: " + msg.arg(0);
+                        case "ALREADY_PENDING" -> "A draw offer is already pending";
+                        case "WAIT_YOUR_MOVE"  -> "Make a move before offering a draw again";
+                        default                -> "Error: " + msg.arg(0);
                     };
                 });
             }
             case "DRAW_OFFERED"  -> showDrawOffer(true);
             case "DRAW_DECLINED" -> {
                 myOfferPending = false;
-                status.setText("Đối thủ từ chối hòa");
+                status.setText("Your opponent declined the draw");
             }
             case "DECLINE_DRAW", "ACCEPT_DRAW", "RESIGN" -> { }   // 200: không cần làm gì, chờ bản tin tiếp
             case "GAME_OVER" -> showGameOver(msg);
@@ -236,7 +236,7 @@ public class GameView implements Screen {
         String side = fen.split(" ")[1];                       // "w" hoặc "b"
         boolean myTurn = side.equals(myColor.equals("WHITE") ? "w" : "b");
         board.setEnabled(myTurn);
-        turnLabel.setText(myTurn ? "▶ Lượt của bạn" : "Đang chờ đối thủ…");
+        turnLabel.setText(myTurn ? "▶ Your turn" : "Waiting for opponent…");
         turnLabel.getStyleClass().removeAll("mine", "theirs");
         turnLabel.getStyleClass().add(myTurn ? "mine" : "theirs");
         meCard.getStyleClass().remove("active");
@@ -249,17 +249,17 @@ public class GameView implements Screen {
         showDrawOffer(false);
         board.setEnabled(false);
         String result = switch (msg.arg(0)) {
-            case "WIN"  -> "Bạn thắng!";
-            case "LOSS" -> "Bạn thua.";
-            default     -> "Hòa.";
+            case "WIN"  -> "You won!";
+            case "LOSS" -> "You lost.";
+            default     -> "Draw.";
         };
         app.myRating = Integer.parseInt(msg.arg(2));
 
         Alert alert = Theme.style(new Alert(Alert.AlertType.INFORMATION));
-        alert.setTitle("Kết thúc ván");
+        alert.setTitle("Game over");
         alert.setHeaderText(result);
         alert.setContentText(reasonText(msg.arg(1))
-                + "\n\nRating mới: " + msg.arg(2) + " (" + msg.arg(3) + ")");
+                + "\n\nNew rating: " + msg.arg(2) + " (" + msg.arg(3) + ")");
         // show() thay vì showAndWait(): không chặn trong lúc chờ người dùng đóng hộp thoại,
         // các bản tin đến sau vẫn được nhận và để dành trong 'pending'
         alert.setOnHidden(e -> {

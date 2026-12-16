@@ -97,7 +97,7 @@ public class ChessApp extends Application {
         connected = false;
         conn.close();
         myUser = null;
-        show(new LoginView(this, "Mất kết nối tới server"));
+        show(new LoginView(this, "Lost connection to the server"));
     }
 
     @Override

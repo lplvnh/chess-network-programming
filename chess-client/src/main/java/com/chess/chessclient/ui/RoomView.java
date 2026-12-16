@@ -23,32 +23,32 @@ public class RoomView implements Screen {
     public RoomView(ChessApp app, String roomId) {
         this.app = app;
 
-        Button leaveBtn = Theme.button("Rời phòng");
+        Button leaveBtn = Theme.button("Leave room");
         leaveBtn.setOnAction(e -> app.send("LEAVE_ROOM"));
 
         // Bảng online (dòng USER|name|rating|mode|status)
-        onlineTable.getColumns().add(column("Tên", 1));
+        onlineTable.getColumns().add(column("Name", 1));
         onlineTable.getColumns().add(column("Rating", 2));
-        onlineTable.getColumns().add(column("Chế độ", 3));
-        TableColumn<String[], String> statusCol = new TableColumn<>("Trạng thái");
+        onlineTable.getColumns().add(column("Mode", 3));
+        TableColumn<String[], String> statusCol = new TableColumn<>("Status");
         statusCol.setCellValueFactory(d -> new SimpleStringProperty(LobbyView.statusText(d.getValue()[4])));
         onlineTable.getColumns().add(statusCol);
         onlineTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        onlineTable.setPlaceholder(Theme.label("Chưa có ai online", "muted"));
+        onlineTable.setPlaceholder(Theme.label("Nobody is online", "muted"));
 
-        Button refreshBtn = Theme.button("Làm mới");
+        Button refreshBtn = Theme.button("Refresh");
         refreshBtn.setOnAction(e -> app.send("LIST_ONLINE"));
-        Button inviteBtn = Theme.button("Mời người đã chọn", "primary", "big");
+        Button inviteBtn = Theme.button("Invite selected player", "primary", "big");
         inviteBtn.setOnAction(e -> inviteSelected());
 
         VBox left = Theme.card(
-                Theme.cardHeader("Người đang online", refreshBtn),
+                Theme.cardHeader("Online players", refreshBtn),
                 onlineTable, inviteBtn);
         VBox.setVgrow(onlineTable, Priority.ALWAYS);
-        invitedList.setPlaceholder(Theme.label("Chưa mời ai", "muted"));
+        invitedList.setPlaceholder(Theme.label("No invitations yet", "muted"));
         VBox right = Theme.card(
-                Theme.label("Lời mời đã gửi", "h2"),
-                Theme.label("Mỗi lời mời hết hạn sau 20 giây", "muted"),
+                Theme.label("Sent invitations", "h2"),
+                Theme.label("Each invitation expires after 20 seconds", "muted"),
                 invitedList);
         VBox.setVgrow(invitedList, Priority.ALWAYS);
 
@@ -60,11 +60,11 @@ public class RoomView implements Screen {
         center.setPadding(new Insets(24));
 
         status.getStyleClass().add("msg-error");
-        HBox bottom = new HBox(Theme.label("Phòng " + roomId + " · đang chờ đối thủ", "status-text"),
+        HBox bottom = new HBox(Theme.label("Room " + roomId + " · waiting for an opponent", "status-text"),
                 Theme.spacer(), status);
         bottom.getStyleClass().add("action-bar");
 
-        root.setTop(Theme.topBar(Theme.label("Phòng " + roomId, "user-chip"), leaveBtn));
+        root.setTop(Theme.topBar(Theme.label("Room " + roomId, "user-chip"), leaveBtn));
         root.setCenter(center);
         root.setBottom(bottom);
 
@@ -76,13 +76,13 @@ public class RoomView implements Screen {
 
     private void inviteSelected() {
         String[] row = onlineTable.getSelectionModel().getSelectedItem();
-        if (row == null) { status.setText("Hãy chọn một người trong bảng"); return; }
+        if (row == null) { status.setText("Select a player in the table first"); return; }
         String name = row[1];
-        if (name.equals(app.myUser)) { status.setText("Không thể tự mời mình"); return; }
+        if (name.equals(app.myUser)) { status.setText("You cannot invite yourself"); return; }
         // VALIDATE: cột trạng thái (USER|name|rating|mode|status) phải là IDLE, nếu không
         // server chắc chắn trả 409 USER_BUSY. Bảng có thể đã cũ nên server vẫn kiểm tra lại.
         if (!row[4].equals("IDLE")) {
-            status.setText("Người này đang bận (" + row[4] + "), hãy bấm Làm mới hoặc chọn người khác");
+            status.setText("This player is busy (" + LobbyView.statusText(row[4]) + "). Refresh or choose someone else");
             return;
         }
         status.setText("");
@@ -96,15 +96,15 @@ public class RoomView implements Screen {
                 if (msg.isOk()) onlineTable.getItems().setAll(msg.data());
             }
             case "INVITE" -> {
-                if (msg.isOk()) setInvited(msg.arg(0), "đang chờ trả lời");     // 200|INVITE|bob
+                if (msg.isOk()) setInvited(msg.arg(0), "waiting for reply");     // 200|INVITE|bob
                 else status.setText(switch (msg.arg(0)) {
-                    case "SELF_INVITE"     -> "Không thể tự mời mình";
-                    case "USER_NOT_ONLINE" -> "Người này không còn online";
-                    case "USER_BUSY"       -> "Người này đang bận";
-                    default                -> "Lỗi: " + msg.arg(0);
+                    case "SELF_INVITE"     -> "You cannot invite yourself";
+                    case "USER_NOT_ONLINE" -> "This player is no longer online";
+                    case "USER_BUSY"       -> "This player is busy";
+                    default                -> "Error: " + msg.arg(0);
                 });
             }
-            case "INVITE_DECLINED" -> setInvited(msg.arg(0), "đã từ chối / hết hạn");
+            case "INVITE_DECLINED" -> setInvited(msg.arg(0), "declined / expired");
             case "LEAVE_ROOM" -> {
                 if (msg.isOk()) app.show(new LobbyView(app));
             }

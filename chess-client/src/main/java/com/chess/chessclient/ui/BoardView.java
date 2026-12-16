@@ -197,7 +197,7 @@ public class BoardView extends GridPane {
         if (selected == -1 || mine && sq != selected) {   // lần bấm 1 (hoặc đổi sang quân khác của mình)
             if (!mine) return;                             // chọn ô trống / quân đối thủ: bỏ qua
             if (legal != null && !hasMoveFrom(sq)) {
-                onReject.accept("Quân này không có nước đi hợp lệ");
+                onReject.accept("This piece has no legal moves");
                 selected = -1;
             } else {
                 selected = sq;                             // tô sáng các ô quân này đi được
@@ -206,7 +206,7 @@ public class BoardView extends GridPane {
             selected = -1;
         } else {                                      // lần bấm 2: ô đích → tạo nước đi
             if (legal != null && !isTarget(selected, sq)) {   // VALIDATE: nước sai luật → chặn, không gửi
-                onReject.accept("Nước đi không hợp lệ: " + squareName(selected) + squareName(sq));
+                onReject.accept("Illegal move: " + squareName(selected) + squareName(sq));
                 selected = -1;
                 repaint();
                 return;
@@ -252,13 +252,13 @@ public class BoardView extends GridPane {
     }
 
     private Optional<String> askPromotion() {
-        ChoiceDialog<String> dlg = Theme.style(new ChoiceDialog<>("Hậu", "Hậu", "Xe", "Tượng", "Mã"));
-        dlg.setTitle("Phong cấp");
-        dlg.setHeaderText("Chọn quân để phong cấp");
+        ChoiceDialog<String> dlg = Theme.style(new ChoiceDialog<>("Queen", "Queen", "Rook", "Bishop", "Knight"));
+        dlg.setTitle("Promotion");
+        dlg.setHeaderText("Choose a piece to promote to");
         return dlg.showAndWait().map(choice -> switch (choice) {
-            case "Xe"    -> "r";
-            case "Tượng" -> "b";
-            case "Mã"    -> "n";
+            case "Rook"   -> "r";
+            case "Bishop" -> "b";
+            case "Knight" -> "n";
             default      -> "q";
         });
     }
