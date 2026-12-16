@@ -56,9 +56,9 @@ public class LobbyView implements Screen {
         onlineTable.getColumns().add(statusCol);
         onlineTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
-        Button refreshBtn = new Button("Làm mới");
-        refreshBtn.setOnAction(e -> refresh());
-        VBox left = new VBox(8, new HBox(10, new Label("Người đang online"), refreshBtn), onlineTable);
+        Button refreshOnlineBtn = new Button("Làm mới");
+        refreshOnlineBtn.setOnAction(e -> app.send("LIST_ONLINE"));      // chỉ làm mới bảng online
+        VBox left = new VBox(8, new HBox(10, new Label("Người đang online"), refreshOnlineBtn), onlineTable);
         VBox.setVgrow(onlineTable, Priority.ALWAYS);
 
         // ----- Bảng xếp hạng: dòng RANK|rank|name|rating|W|D|L -----
@@ -69,7 +69,9 @@ public class LobbyView implements Screen {
         rankTable.getColumns().add(column("Hòa", 5));
         rankTable.getColumns().add(column("Thua", 6));
         rankTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        VBox right = new VBox(8, new Label("Bảng xếp hạng"), rankTable, myRankLabel);
+        Button refreshRankBtn = new Button("Làm mới");
+        refreshRankBtn.setOnAction(e -> app.send("LEADERBOARD|10"));    // chỉ làm mới bảng xếp hạng
+        VBox right = new VBox(8, new HBox(10, new Label("Bảng xếp hạng"), refreshRankBtn), rankTable, myRankLabel);
         VBox.setVgrow(rankTable, Priority.ALWAYS);
 
         HBox center = new HBox(16, left, right);
